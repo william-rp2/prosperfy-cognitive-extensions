@@ -825,12 +825,12 @@ function roundMoney(value: number) {
   return Math.round(value * 100) / 100
 }
 
-function isBillPayment(description: string | null) {
+export function isBillPayment(description: string | null) {
   const upper = fold(description)
   return (upper.includes('PAG') && upper.includes('FAT')) || upper.includes('LIQUIDACAO FATURA')
 }
 
-function isRefund(description: string | null) {
+export function isRefund(description: string | null) {
   const upper = fold(description)
   if (isIofText(description)) return false
   return upper.includes('ESTORNO') || upper.includes('DEVOLU') || upper.includes('REFUND')

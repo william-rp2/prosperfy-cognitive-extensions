@@ -33,6 +33,7 @@ import type { FinancialAccountRow, FinancialInvestmentRow, FinancialTransactionR
 import { isCurrencyConversionMissing } from '../finance/transactionAmount.js'
 import type { FinanceDb } from '../finance/db.js'
 import { registerDetailRoutes } from './financeDetail.js'
+import { registerPlanningRoutes } from './planning.js'
 import type { TransactionsRepository } from '../finance/transactionsRepository.js'
 import type { TransactionAnnotationsRepository } from '../finance/transactionAnnotationsRepository.js'
 import { parseDate, safeCompare } from '../safe.js'
@@ -355,6 +356,7 @@ export function registerFinanceRoutes(app: FastifyInstance, deps: FinanceRouteDe
     })
 
     registerDetailRoutes(financeApp, financeDb, categories)
+    registerPlanningRoutes(financeApp, financeDb)
     financeApp.get('/api/finance/status', async () => {
       const allItems = items.listAll()
       const latestRun = syncRuns.getLatest()

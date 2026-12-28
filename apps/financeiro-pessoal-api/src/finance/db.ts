@@ -33,10 +33,23 @@ function runMigrations(db: FinanceDb) {
   for (const file of files) {
     if (applied.has(file)) continue
     const sql = readFileSync(join(migrationsDir, file), 'utf8')
-    const applyMigration = db.transaction(() => {
-      db.exec(sql)
-      db.prepare('INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)').run(file, new Date().toISOString())
-    })
-    applyMigration()
+    // A table rebuild (drop a UNIQUE, change a column) needs foreign keys off,
+    // and SQLite only honours that pragma outside a transaction. The
+    // integrity is then checked before commit, so a bad rebuild rolls back.
+    const rebuild = sql.includes('-- finance:foreign_keys=off')
+    if (rebuild) db.pragma('foreign_keys = OFF')
+    try {
+      const applyMigration = db.transaction(() => {
+        db.exec(sql)
+        if (rebuild) {
+          const broken = db.prepare('PRAGMA foreign_key_check').all()
+          if (broken.length > 0) throw new Error(`migration ${file} breaks ${broken.length} foreign keys`)
+        }
+        db.prepare('INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)').run(file, new Date().toISOString())
+      })
+      applyMigration()
+    } finally {
+      if (rebuild) db.pragma('foreign_keys = ON')
+    }
   }
 }
