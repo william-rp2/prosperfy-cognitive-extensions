@@ -34,12 +34,13 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import React, { FormEvent, useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { Building2, ChevronDown, ChevronUp, Gauge, Layers, ListChecks } from 'lucide-react'
 
 import { Button } from './components/ui/button'
 import { Card } from './components/ui/card'
 import { Input } from './components/ui/input'
 import { PluggyPocPage } from './components/PluggyPocPage'
+import { BusinessScreen, PlanningDashboardScreen, PlanningMonthScreen, ReviewCenterScreen } from './components/planning/PlanningScreens'
 import {
   ConnectedCardsScreen,
   ConnectedDashboardScreen,
@@ -73,6 +74,10 @@ import {
 import { authenticate, getCurrentSession, getStoredAuthRecord, logout, resetLocalCredentials, type AuthSession } from './lib/auth'
 
 type ScreenId =
+  | 'plan-dashboard'
+  | 'plan-month'
+  | 'plan-business'
+  | 'plan-review'
   | 'dashboard'
   | 'monthly'
   | 'decisions'
@@ -94,6 +99,10 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
+  { id: 'plan-dashboard', label: 'Painel do Mês', icon: Gauge, subtitle: 'Banco x gerencial, alertas' },
+  { id: 'plan-month', label: 'Planejamento por Fonte', icon: Layers, subtitle: 'Qual receita paga o quê' },
+  { id: 'plan-business', label: 'Empresas e Projetos', icon: Building2, subtitle: 'Lucro e ponto de equilíbrio' },
+  { id: 'plan-review', label: 'Central de Revisão', icon: ListChecks, subtitle: 'Classificar e conferir' },
   { id: 'monthly', label: 'Visão Mensal', icon: CalendarDays, subtitle: 'Planejamento operacional' },
   { id: 'dashboard', label: 'Dashboard Geral', icon: LayoutDashboard, subtitle: 'Resumo executivo' },
   { id: 'decisions', label: 'Central de Decisões', icon: ClipboardList, subtitle: 'Autorizações pendentes' },
@@ -857,6 +866,10 @@ function DataTable({ columns, rows, emptyMessage = 'Nenhum registro para exibir.
 }
 
 function ScreenContent({ activeScreen, monthOffset, setMonthOffset }: { activeScreen: ScreenId; monthOffset: number; setMonthOffset: (n: number) => void }) {
+  if (activeScreen === 'plan-dashboard') return <PlanningDashboardScreen />
+  if (activeScreen === 'plan-month') return <PlanningMonthScreen />
+  if (activeScreen === 'plan-business') return <BusinessScreen />
+  if (activeScreen === 'plan-review') return <ReviewCenterScreen />
   if (activeScreen === 'dashboard') return <DashboardScreen />
   if (activeScreen === 'monthly') return <MonthlyScreen monthOffset={monthOffset} setMonthOffset={setMonthOffset} />
   if (activeScreen === 'decisions') return <DecisionsScreen />
@@ -872,7 +885,7 @@ function ScreenContent({ activeScreen, monthOffset, setMonthOffset }: { activeSc
 function AdminDashboard({ session, onLogout }: { session: AuthSession; onLogout: () => void }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [activeScreen, setActiveScreen] = useState<ScreenId>('monthly')
+  const [activeScreen, setActiveScreen] = useState<ScreenId>('plan-dashboard')
   const [mode, setMode] = useState<UiMode>('normal')
   const [monthOffset, setMonthOffset] = useState(0)
   const displayName = useMemo(() => session.username.split('@')[0] || session.username, [session.username])

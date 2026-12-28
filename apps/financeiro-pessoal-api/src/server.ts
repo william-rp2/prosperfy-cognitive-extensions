@@ -10,6 +10,7 @@ import { CategoriesRepository } from './finance/categoriesRepository.js'
 import { CategoryOverridesRepository } from './finance/categoryOverridesRepository.js'
 import { ClarificationsRepository } from './finance/clarificationsRepository.js'
 import { ClassificationService } from './finance/classificationService.js'
+import { DetailService } from './finance/detailService.js'
 import { openFinanceDb, type FinanceDb } from './finance/db.js'
 import { EnrichmentRepository } from './finance/enrichmentRepository.js'
 import { ItemsRepository } from './finance/itemsRepository.js'
@@ -110,6 +111,7 @@ export function createApp(options: CreateAppOptions = {}) {
   const enrichmentRepository = new EnrichmentRepository(financeDb)
   const clarificationsRepository = new ClarificationsRepository(financeDb)
   const transactionAnnotationsRepository = new TransactionAnnotationsRepository(financeDb)
+  const detailService = new DetailService(financeDb, categoriesRepository)
   const classificationService = new ClassificationService(
     enrichmentRepository,
     clarificationsRepository,
@@ -136,8 +138,16 @@ export function createApp(options: CreateAppOptions = {}) {
     syncRuns: syncRunsRepository,
     safetyWindowHours: config.PLUGGY_SYNC_SAFETY_WINDOW_HOURS,
     maxConcurrentItems: config.PLUGGY_SYNC_MAX_CONCURRENT_ITEMS,
+    expectedInstitutions: config.FINANCE_EXPECTED_INSTITUTIONS.split(',').map(name => name.trim()).filter(Boolean),
     logger: app.log,
     classification: classificationService,
+    afterSync: () => {
+      try {
+        detailService.refresh()
+      } catch (error) {
+        app.log.error({ err: error }, 'finance detail refresh failed')
+      }
+    },
   })
 
   const itemRegistrationService = new PluggyItemRegistrationService({
@@ -181,7 +191,13 @@ export function createApp(options: CreateAppOptions = {}) {
     itemRegistration: itemRegistrationService,
     accountPreferences: accountPreferencesRepository,
     annotations: transactionAnnotationsRepository,
+    financeDb,
   })
+  try {
+    detailService.refresh()
+  } catch (error) {
+    app.log.error({ err: error }, 'finance detail refresh failed')
+  }
 
   app.get('/health', async () => ({ ok: true, app: 'financeiro-pessoal-api' }))
 

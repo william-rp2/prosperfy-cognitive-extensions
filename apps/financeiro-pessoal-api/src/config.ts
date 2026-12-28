@@ -34,6 +34,8 @@ const envSchema = z.object({
   PLUGGY_SYNC_SAFETY_WINDOW_HOURS: z.coerce.number().nonnegative().default(24),
   PLUGGY_SYNC_MAX_CONCURRENT_ITEMS: z.coerce.number().int().positive().default(3),
   PLUGGY_SYNC_STALE_LOCK_MINUTES: z.coerce.number().positive().default(30),
+  /** Instituições que o titular espera. Lista vazia desliga o diagnóstico. */
+  FINANCE_EXPECTED_INSTITUTIONS: z.string().default('c6,bradesco,santander'),
 })
 
 export type AppConfig = z.infer<typeof envSchema>

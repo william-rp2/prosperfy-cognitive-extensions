@@ -28,8 +28,12 @@ export interface PluggySyncServiceOptions {
   /** Overlap window subtracted from the last known transaction date, to catch retroactive edits. */
   safetyWindowHours: number
   maxConcurrentItems: number
+  /** Nomes parciais de instituições que o titular espera ver. Ausência vira status partial, sem fingir sucesso integral. */
+  expectedInstitutions?: string[]
   logger?: SyncLogger
   classification?: ClassificationService
+  /** Roda depois que a sincronização gravou. Não chama a Pluggy. */
+  afterSync?: () => void
 }
 
 interface ItemSyncResult {
@@ -61,6 +65,7 @@ export class PluggySyncService {
     const results = await mapWithConcurrency(items, this.opts.maxConcurrentItems, item => this.syncItemSafe(item.pluggy_item_id))
 
     this.finishRun(run.id, items.length, results, startedAt)
+    this.opts.afterSync?.()
     return this.opts.syncRuns.getById(run.id)!
   }
 
@@ -70,6 +75,7 @@ export class PluggySyncService {
     const startedAt = Date.now()
     const result = await this.syncItemSafe(pluggyItemId)
     this.finishRun(run.id, 1, [result], startedAt)
+    this.opts.afterSync?.()
     return this.opts.syncRuns.getById(run.id)!
   }
 
@@ -80,9 +86,11 @@ export class PluggySyncService {
     const transactionsUpdated = results.reduce((sum, r) => sum + r.transactionsUpdated, 0)
     const transactionsUnchanged = results.reduce((sum, r) => sum + r.transactionsUnchanged, 0)
     const errors = results.filter(r => r.error)
+    const missingInstitutions = this.missingInstitutions()
 
     let status: SyncStatus = 'success'
     if (errors.length > 0) status = errors.length === results.length ? 'failed' : 'partial'
+    else if (missingInstitutions.length > 0) status = 'partial'
 
     this.opts.syncRuns.finishRun(runId, {
       status,
@@ -96,8 +104,19 @@ export class PluggySyncService {
         durationMs: Date.now() - startedAt,
         transactionsSeen,
         transactionsUnchanged,
+        missingInstitutions,
       },
     })
+  }
+
+  /** Compara contas já gravadas com as instituições esperadas. Não chama a Pluggy de novo. */
+  private missingInstitutions(): string[] {
+    const expected = (this.opts.expectedInstitutions ?? []).map(name => name.trim().toLowerCase()).filter(Boolean)
+    if (expected.length === 0) return []
+    const haystack = this.opts.accounts
+      .listAll()
+      .map(account => `${account.name ?? ''} ${account.marketing_name ?? ''}`.toLowerCase())
+    return expected.filter(name => !haystack.some(label => label.includes(name)))
   }
 
   /** One bank's failure (LOGIN_ERROR, timeout, whatever) must not sink the whole run — that's what makes status = PARTIAL possible. */
