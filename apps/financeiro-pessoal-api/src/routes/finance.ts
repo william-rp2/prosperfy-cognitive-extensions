@@ -31,6 +31,8 @@ import type { PluggyItemRegistrationService } from '../finance/pluggyItemRegistr
 import { fromCents, toCents } from '../finance/types.js'
 import type { FinancialAccountRow, FinancialInvestmentRow, FinancialTransactionRow } from '../finance/types.js'
 import { isCurrencyConversionMissing } from '../finance/transactionAmount.js'
+import type { FinanceDb } from '../finance/db.js'
+import { registerDetailRoutes } from './financeDetail.js'
 import type { TransactionsRepository } from '../finance/transactionsRepository.js'
 import type { TransactionAnnotationsRepository } from '../finance/transactionAnnotationsRepository.js'
 import { parseDate, safeCompare } from '../safe.js'
@@ -53,6 +55,7 @@ export interface FinanceRouteDeps {
   itemRegistration: PluggyItemRegistrationService
   accountPreferences: AccountPreferencesRepository
   annotations: TransactionAnnotationsRepository
+  financeDb: FinanceDb
 }
 
 function requireFinanceToken(request: FastifyRequest, config: AppConfig): boolean {
@@ -124,6 +127,40 @@ function serializePluggyTransaction(
     merchant: row.merchant_original,
     enrichment: serializeEnrichment(enrichment),
     note: note ?? null,
+    ...cardFields(row),
+  }
+}
+
+function cardFields(row: FinancialTransactionRow) {
+  const extra = row as FinancialTransactionRow & {
+    installment_number?: number | null
+    total_installments?: number | null
+    remaining_installments?: number | null
+    purchase_date?: string | null
+    purchase_amount_cents?: number | null
+    pluggy_bill_id?: string | null
+    foreign_currency?: string | null
+    foreign_amount_cents?: number | null
+    brl_amount_cents?: number | null
+  }
+  if (
+    extra.installment_number == null &&
+    extra.total_installments == null &&
+    extra.pluggy_bill_id == null &&
+    extra.foreign_currency == null
+  ) {
+    return {}
+  }
+  return {
+    installmentNumber: extra.installment_number ?? null,
+    totalInstallments: extra.total_installments ?? null,
+    remainingInstallments: extra.remaining_installments ?? null,
+    purchaseDate: extra.purchase_date ?? null,
+    purchaseAmount: extra.purchase_amount_cents != null ? fromCents(extra.purchase_amount_cents) : null,
+    billId: extra.pluggy_bill_id ?? null,
+    foreignCurrency: extra.foreign_currency ?? null,
+    foreignAmount: extra.foreign_amount_cents != null ? fromCents(extra.foreign_amount_cents) : null,
+    amountBrl: extra.brl_amount_cents != null ? fromCents(extra.brl_amount_cents) : null,
   }
 }
 
@@ -302,6 +339,7 @@ export function registerFinanceRoutes(app: FastifyInstance, deps: FinanceRouteDe
     itemRegistration,
     accountPreferences,
     annotations,
+    financeDb,
   } = deps
 
   // Everything under /api/finance/* requires the Cognitive service credential.
@@ -316,6 +354,7 @@ export function registerFinanceRoutes(app: FastifyInstance, deps: FinanceRouteDe
       }
     })
 
+    registerDetailRoutes(financeApp, financeDb, categories)
     financeApp.get('/api/finance/status', async () => {
       const allItems = items.listAll()
       const latestRun = syncRuns.getLatest()

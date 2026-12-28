@@ -8,6 +8,8 @@ export interface FinancialCategoryRow {
   id: string
   name: string
   kind: CategoryKind
+  parent_id: string | null
+  scope: string
   created_at: string
 }
 

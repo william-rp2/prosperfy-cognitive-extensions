@@ -40,6 +40,7 @@ function baseConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     PLUGGY_SYNC_SAFETY_WINDOW_HOURS: 24,
     PLUGGY_SYNC_MAX_CONCURRENT_ITEMS: 3,
     PLUGGY_SYNC_STALE_LOCK_MINUTES: 30,
+    FINANCE_EXPECTED_INSTITUTIONS: 'c6,bradesco,santander',
     ...overrides,
   }
 }

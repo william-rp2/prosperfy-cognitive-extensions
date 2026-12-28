@@ -149,6 +149,26 @@ afterEach(() => {
 })
 
 describe('PluggySyncService', () => {
+  it('marca partial quando falta instituição esperada, mesmo com o Item conhecido importado', async () => {
+    items.upsertItem({ pluggyItemId: 'item-1', status: 'CREATED' })
+    fake.items.set('item-1', makeItem())
+    fake.accounts.set('item-1', [makeAccount({ name: 'Banco Santander' })])
+
+    const service = new PluggySyncService({
+      pluggy: fake,
+      items,
+      accounts,
+      transactions,
+      products,
+      syncRuns,
+      safetyWindowHours: 24,
+      maxConcurrentItems: 3,
+      expectedInstitutions: ['c6', 'bradesco', 'santander'],
+    })
+    const run = await service.syncAll('manual')
+    expect(run.status).toBe('partial')
+    expect(JSON.parse(run.metadata ?? '{}').missingInstitutions).toEqual(['c6', 'bradesco'])
+  })
   it('sincronização inicial cria item, conta e transação (sem duplicar ao rodar de novo)', async () => {
     items.upsertItem({ pluggyItemId: 'item-1', status: 'CREATED' })
     fake.items.set('item-1', makeItem())
